@@ -30,19 +30,22 @@ function parseEventBlock(block) {
 export function useSSE() {
   const abortRef = useRef(null);
   const [isStreaming, setIsStreaming] = useState(false);
+  const isStreamingRef = useRef(false);
 
   const stop = useCallback(() => {
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
     }
+    isStreamingRef.current = false;
     setIsStreaming(false);
   }, []);
 
   const runStream = useCallback(async ({ url, onStageInfo, onToken, onDone, onError }) => {
     if (!url) return;
-    if (isStreaming) return;
+    if (isStreamingRef.current) return;
 
+    isStreamingRef.current = true;
     const controller = new AbortController();
     abortRef.current = controller;
     setIsStreaming(true);
@@ -87,10 +90,11 @@ export function useSSE() {
         onError?.({ message: error.message || "SSE 连接失败" });
       }
     } finally {
+      isStreamingRef.current = false;
       setIsStreaming(false);
       abortRef.current = null;
     }
-  }, [isStreaming]);
+  }, []);
 
   const runNextStep = useCallback(async ({ trialId, onStageInfo, onToken, onDone, onError }) => {
     if (!trialId) return;

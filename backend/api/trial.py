@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.responses import FileResponse, JSONResponse, StreamingResponse
 
+from core.docx_exporter import TrialDocxExporter
 from core.pdf_exporter import TrialPdfExporter
 from core.state_machine import TrialFSM, TrialStage
 
@@ -329,7 +330,7 @@ async def next_step(trial_id: str, request: Request) -> StreamingResponse:
 
 
 @router.get("/{trial_id}/export")
-async def export_transcript(trial_id: str, request: Request) -> FileResponse:
+async def export_transcript(trial_id: str, request: Request, format: str = "pdf") -> FileResponse:
     transcript_store = request.app.state.transcript_store
     context_builder = request.app.state.context_builder
 
@@ -344,9 +345,18 @@ async def export_transcript(trial_id: str, request: Request) -> FileResponse:
         raise HTTPException(status_code=400, detail="当前庭审没有可导出的发言记录")
 
     case_data = context_builder.load_case(trial["case_name"])
-    exporter = TrialPdfExporter()
     export_dir = Path(__file__).resolve().parents[1] / "data" / "exports"
-    output_path = export_dir / f"trial_record_{trial_id}.pdf"
+
+    if format.lower() == "docx":
+        exporter = TrialDocxExporter()
+        output_path = export_dir / f"trial_record_{trial_id}.docx"
+        media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        filename = f"庭审笔录_{trial_id[:8]}.docx"
+    else:
+        exporter = TrialPdfExporter()
+        output_path = export_dir / f"trial_record_{trial_id}.pdf"
+        media_type = "application/pdf"
+        filename = f"庭审笔录_{trial_id[:8]}.pdf"
 
     exporter.export(
         output_path=str(output_path),
@@ -358,8 +368,8 @@ async def export_transcript(trial_id: str, request: Request) -> FileResponse:
 
     return FileResponse(
         path=str(output_path),
-        media_type="application/pdf",
-        filename=f"庭审笔录_{trial_id[:8]}.pdf",
+        media_type=media_type,
+        filename=filename,
     )
 
 
