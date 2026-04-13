@@ -327,10 +327,10 @@ export default function App() {
     }
   }, [isAutoPlaying, trialMode]);
 
-  const handleExport = useCallback(async () => {
+  const handleExport = useCallback(async (format = "pdf") => {
     if (!trialId || !status?.finished) return;
     try {
-      const response = await fetch(`/api/trial/${trialId}/export`, { method: "GET" });
+      const response = await fetch(`/api/trial/${trialId}/export?format=${format}`, { method: "GET" });
       if (!response.ok) {
         throw new Error(`导出失败：${response.status}`);
       }
@@ -338,7 +338,8 @@ export default function App() {
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `庭审笔录_${trialId.slice(0, 8)}.pdf`;
+      const extension = format.toLowerCase() === "docx" ? "docx" : "pdf";
+      a.download = `庭审笔录_${trialId.slice(0, 8)}.${extension}`;
       document.body.appendChild(a);
       a.click();
       a.remove();

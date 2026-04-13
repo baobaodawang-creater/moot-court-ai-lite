@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 
 import { Button } from "./ui/button";
 import { Progress } from "./ui/progress";
@@ -26,6 +26,11 @@ export default function ControlBar({
 }) {
   const total = status?.progress?.total || 14;
   const current = status?.progress?.current || 0;
+  const [exportFormat, setExportFormat] = useState("pdf");
+
+  const handleExportClick = () => {
+    onExport?.(exportFormat);
+  };
 
   return (
     <section className="mt-4 rounded-2xl border border-court-border bg-court-panel/95 p-4 shadow-panel">
@@ -126,9 +131,20 @@ export default function ControlBar({
         <Button variant="secondary" onClick={onHumanInput} disabled={isStreaming || !status?.stage}>
           ⏸ 人工接管
         </Button>
-        <Button variant="secondary" onClick={onExport} disabled={isStreaming || !status?.finished}>
-          📥 导出笔录
-        </Button>
+        <div className="flex items-center gap-2">
+          <select
+            className="rounded-lg border border-court-border bg-slate-900 px-3 py-2 text-sm text-slate-100"
+            value={exportFormat}
+            onChange={(event) => setExportFormat(event.target.value)}
+            disabled={isStreaming || !status?.finished}
+          >
+            <option value="pdf">PDF 格式</option>
+            <option value="docx">Word 格式</option>
+          </select>
+          <Button variant="secondary" onClick={handleExportClick} disabled={isStreaming || !status?.finished}>
+            📥 导出笔录
+          </Button>
+        </div>
         <Button variant="secondary" onClick={onRiskReport} disabled={isStreaming || !status?.finished}>
           📊 风险报告
         </Button>
