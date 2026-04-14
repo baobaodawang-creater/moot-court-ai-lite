@@ -9,6 +9,7 @@ import { Dialog } from "./components/ui/dialog";
 import { Textarea } from "./components/ui/textarea";
 import { useExport } from "./hooks/useExport";
 import { useTrialControl } from "./hooks/useTrialControl";
+import { useState } from "react";
 
 export default function App() {
   const trialControl = useTrialControl();
@@ -17,6 +18,9 @@ export default function App() {
     status: trialControl.status,
     onError: (msg) => console.error(msg)
   });
+
+  const [casePanelOpen, setCasePanelOpen] = useState(false);
+  const [infoPanelOpen, setInfoPanelOpen] = useState(false);
 
   const {
     cases,
@@ -101,43 +105,128 @@ export default function App() {
           ) : null}
         </header>
 
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.1fr_1.8fr_1fr]">
-          <CasePanel
-            cases={cases}
-            selectedCase={selectedCase}
-            onCaseChange={handleCaseChange}
-            tab={activeTab}
-            onTabChange={setActiveTab}
-            caseDetail={caseDetail}
-            onOpenImport={() => setImportOpen(true)}
-            presenterMode={presenterMode}
+        <div className="hidden lg:block">
+          <section className="grid grid-cols-1 gap-4 lg:grid-cols-[1.1fr_1.8fr_1fr]">
+            <CasePanel
+              cases={cases}
+              selectedCase={selectedCase}
+              onCaseChange={handleCaseChange}
+              tab={activeTab}
+              onTabChange={setActiveTab}
+              caseDetail={caseDetail}
+              onOpenImport={() => setImportOpen(true)}
+              presenterMode={presenterMode}
+            />
+
+            <CourtRoom utterances={utterances} streamingIndex={streamingIndex} />
+
+            <InfoPanel status={status} utterances={utterances} presenterMode={presenterMode} />
+          </section>
+        </div>
+
+        <div className="lg:hidden">
+          <div className="mb-3">
+            <button
+              onClick={() => setCasePanelOpen(!casePanelOpen)}
+              className="w-full rounded-xl border border-court-border bg-court-panel/95 px-4 py-3 text-left shadow-panel"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-slate-200">📁 卷宗区</span>
+                <span className="text-slate-400">{casePanelOpen ? "▲" : "▼"}</span>
+              </div>
+            </button>
+            {casePanelOpen && (
+              <div className="mt-2">
+                <CasePanel
+                  cases={cases}
+                  selectedCase={selectedCase}
+                  onCaseChange={handleCaseChange}
+                  tab={activeTab}
+                  onTabChange={setActiveTab}
+                  caseDetail={caseDetail}
+                  onOpenImport={() => setImportOpen(true)}
+                  presenterMode={presenterMode}
+                  isMobile={true}
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="mb-3">
+            <button
+              onClick={() => setInfoPanelOpen(!infoPanelOpen)}
+              className="w-full rounded-xl border border-court-border bg-court-panel/95 px-4 py-3 text-left shadow-panel"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-slate-200">📊 信息面板</span>
+                <span className="text-slate-400">{infoPanelOpen ? "▲" : "▼"}</span>
+              </div>
+            </button>
+            {infoPanelOpen && (
+              <div className="mt-2">
+                <InfoPanel
+                  status={status}
+                  utterances={utterances}
+                  presenterMode={presenterMode}
+                  isMobile={true}
+                />
+              </div>
+            )}
+          </div>
+
+          <CourtRoom
+            utterances={utterances}
+            streamingIndex={streamingIndex}
+            isMobile={true}
           />
+        </div>
 
-          <CourtRoom utterances={utterances} streamingIndex={streamingIndex} />
+        <div className="hidden lg:block">
+          <ControlBar
+            status={status}
+            isStreaming={isStreaming || booting}
+            mode={trialMode}
+            demoId={replayDemoId}
+            demoOptions={trialControl.replayDemos}
+            onModeChange={setTrialMode}
+            onDemoChange={setReplayDemoId}
+            onCreateTrial={handleCreateTrialWithCurrentMode}
+            createDisabled={!selectedCase || booting || (trialMode === "replay" && !replayDemoId)}
+            presenterMode={presenterMode}
+            onPresenterToggle={setPresenterMode}
+            isAutoPlaying={isAutoPlaying}
+            onStartAutoPlay={startAutoPlay}
+            onPauseAutoPlay={pauseAutoPlay}
+            onNext={handleNextStep}
+            onHumanInput={() => setHumanOpen(true)}
+            onExport={handleExport}
+            onRiskReport={handleRiskReport}
+          />
+        </div>
 
-          <InfoPanel status={status} utterances={utterances} presenterMode={presenterMode} />
-        </section>
-
-        <ControlBar
-          status={status}
-          isStreaming={isStreaming || booting}
-          mode={trialMode}
-          demoId={replayDemoId}
-          demoOptions={trialControl.replayDemos}
-          onModeChange={setTrialMode}
-          onDemoChange={setReplayDemoId}
-          onCreateTrial={handleCreateTrialWithCurrentMode}
-          createDisabled={!selectedCase || booting || (trialMode === "replay" && !replayDemoId)}
-          presenterMode={presenterMode}
-          onPresenterToggle={setPresenterMode}
-          isAutoPlaying={isAutoPlaying}
-          onStartAutoPlay={startAutoPlay}
-          onPauseAutoPlay={pauseAutoPlay}
-          onNext={handleNextStep}
-          onHumanInput={() => setHumanOpen(true)}
-          onExport={handleExport}
-          onRiskReport={handleRiskReport}
-        />
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50">
+          <ControlBar
+            status={status}
+            isStreaming={isStreaming || booting}
+            mode={trialMode}
+            demoId={replayDemoId}
+            demoOptions={trialControl.replayDemos}
+            onModeChange={setTrialMode}
+            onDemoChange={setReplayDemoId}
+            onCreateTrial={handleCreateTrialWithCurrentMode}
+            createDisabled={!selectedCase || booting || (trialMode === "replay" && !replayDemoId)}
+            presenterMode={presenterMode}
+            onPresenterToggle={setPresenterMode}
+            isAutoPlaying={isAutoPlaying}
+            onStartAutoPlay={startAutoPlay}
+            onPauseAutoPlay={pauseAutoPlay}
+            onNext={handleNextStep}
+            onHumanInput={() => setHumanOpen(true)}
+            onExport={handleExport}
+            onRiskReport={handleRiskReport}
+            isMobile={true}
+          />
+        </div>
       </div>
 
       <Dialog open={humanOpen} title="人工接管输入" onClose={() => setHumanOpen(false)}>

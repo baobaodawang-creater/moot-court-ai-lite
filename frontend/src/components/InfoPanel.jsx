@@ -2,7 +2,7 @@ import React from "react";
 
 import { Card } from "./ui/card";
 
-export default function InfoPanel({ status, utterances, presenterMode }) {
+export default function InfoPanel({ status, utterances, presenterMode, isMobile = false }) {
   const counts = utterances.reduce(
     (acc, item) => {
       if (item.role in acc) acc[item.role] += 1;
@@ -14,7 +14,7 @@ export default function InfoPanel({ status, utterances, presenterMode }) {
   const tokenTotal = utterances.reduce((sum, item) => sum + (item.token_count || item.content?.length || 0), 0);
 
   return (
-    <Card className="flex h-[58vh] flex-col overflow-hidden lg:h-[64vh]">
+    <Card className={`flex flex-col overflow-hidden ${isMobile ? 'h-auto' : 'h-[58vh] lg:h-[64vh]'}`}>
       <div className="border-b border-court-border px-4 py-3 text-sm font-semibold text-slate-200">
         📊 信息面板
       </div>

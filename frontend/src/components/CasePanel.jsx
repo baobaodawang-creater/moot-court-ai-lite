@@ -18,10 +18,11 @@ export default function CasePanel({
   onTabChange,
   caseDetail,
   onOpenImport,
-  presenterMode
+  presenterMode,
+  isMobile = false
 }) {
   return (
-    <Card className="flex h-[58vh] flex-col overflow-hidden lg:h-[64vh]">
+    <Card className={`flex flex-col overflow-hidden ${isMobile ? 'h-auto max-h-[50vh]' : 'h-[58vh] lg:h-[64vh]'}`}>
       <div className="space-y-3 border-b border-court-border px-4 py-3">
         <div className="flex items-center justify-between">
           <div className="text-sm font-semibold text-slate-200">卷宗区</div>

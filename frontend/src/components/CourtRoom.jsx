@@ -3,7 +3,7 @@ import React, { useEffect, useRef } from "react";
 import { Card } from "./ui/card";
 import SpeechBubble from "./SpeechBubble";
 
-export default function CourtRoom({ utterances, streamingIndex }) {
+export default function CourtRoom({ utterances, streamingIndex, isMobile = false }) {
   const containerRef = useRef(null);
 
   useEffect(() => {
@@ -12,7 +12,7 @@ export default function CourtRoom({ utterances, streamingIndex }) {
   }, [utterances]);
 
   return (
-    <Card className="flex h-[58vh] flex-col overflow-hidden lg:h-[64vh]">
+    <Card className={`flex flex-col overflow-hidden ${isMobile ? 'h-[calc(100vh-280px)] mb-24' : 'h-[58vh] lg:h-[64vh]'}`}>
       <div className="border-b border-court-border px-4 py-3 text-sm font-semibold text-slate-200">
         🏛️ 庭审直播区
       </div>
