@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 import uuid
 
@@ -8,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.responses import FileResponse, JSONResponse, StreamingResponse
 
+from core.docx_exporter import TrialDocxExporter
 from core.pdf_exporter import TrialPdfExporter
 from core.state_machine import TrialFSM, TrialStage
 
@@ -329,7 +331,7 @@ async def next_step(trial_id: str, request: Request) -> StreamingResponse:
 
 
 @router.get("/{trial_id}/export")
-async def export_transcript(trial_id: str, request: Request) -> FileResponse:
+async def export_transcript(trial_id: str, request: Request, format: str = "pdf") -> FileResponse:
     transcript_store = request.app.state.transcript_store
     context_builder = request.app.state.context_builder
 
@@ -344,9 +346,29 @@ async def export_transcript(trial_id: str, request: Request) -> FileResponse:
         raise HTTPException(status_code=400, detail="当前庭审没有可导出的发言记录")
 
     case_data = context_builder.load_case(trial["case_name"])
-    exporter = TrialPdfExporter()
     export_dir = Path(__file__).resolve().parents[1] / "data" / "exports"
-    output_path = export_dir / f"trial_record_{trial_id}.pdf"
+
+    def extract_case_number(case_info: str) -> str:
+        import re
+        match = re.search(r"(?:^|\n)\s*[-*]?\s*案号[:：]\s*(.+)", case_info)
+        if match:
+            case_num = match.group(1).strip()
+            case_num = re.sub(r"^模拟", "", case_num)
+            return case_num
+        return "（2026）模拟法初字第001号"
+
+    case_number = extract_case_number(case_data.case_info)
+
+    if format.lower() == "docx":
+        exporter = TrialDocxExporter()
+        output_path = export_dir / f"{case_number}_判决书.docx"
+        media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        filename = f"{case_number}_判决书.docx"
+    else:
+        exporter = TrialPdfExporter()
+        output_path = export_dir / f"{case_number}_判决书.pdf"
+        media_type = "application/pdf"
+        filename = f"{case_number}_判决书.pdf"
 
     exporter.export(
         output_path=str(output_path),
@@ -358,8 +380,8 @@ async def export_transcript(trial_id: str, request: Request) -> FileResponse:
 
     return FileResponse(
         path=str(output_path),
-        media_type="application/pdf",
-        filename=f"庭审笔录_{trial_id[:8]}.pdf",
+        media_type=media_type,
+        filename=filename,
     )
 
 
@@ -508,6 +530,79 @@ async def risk_report(trial_id: str, request: Request) -> StreamingResponse:
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.get("/{trial_id}/analytics")
+async def get_analytics(trial_id: str, request: Request) -> JSONResponse:
+    transcript_store = request.app.state.transcript_store
+    trial = await transcript_store.get_trial(trial_id)
+    if not trial:
+        raise HTTPException(status_code=404, detail="庭审不存在")
+
+    utterances = await transcript_store.get_utterances(trial_id)
+    if not utterances:
+        return JSONResponse({
+            "trial_id": trial_id,
+            "role_stats": [],
+            "stage_stats": [],
+            "total_duration_seconds": 0,
+            "total_utterances": 0,
+            "total_chars": 0,
+            "total_tokens": 0,
+        })
+
+    # --- 角色统计 ---
+    role_map: dict[str, dict] = {}
+    for u in utterances:
+        role = u["role"]
+        if role not in role_map:
+            role_map[role] = {"role": role, "label": _role_label(role), "count": 0, "chars": 0, "tokens": 0}
+        role_map[role]["count"] += 1
+        role_map[role]["chars"] += len(u.get("content") or "")
+        role_map[role]["tokens"] += u.get("token_count") or 0
+
+    # --- 阶段统计 ---
+    evidence_rounds = int(trial["config"].get("evidence_rounds", 2))
+    fsm = TrialFSM(evidence_rounds=evidence_rounds, current_stage=trial["status"])
+
+    stage_map: dict[str, dict] = {}
+    for u in utterances:
+        stage = u["stage"]
+        if stage not in stage_map:
+            stage_map[stage] = {
+                "stage": stage,
+                "label": fsm.get_stage_label(stage),
+                "utterances": 0,
+                "chars": 0,
+                "tokens": 0,
+            }
+        stage_map[stage]["utterances"] += 1
+        stage_map[stage]["chars"] += len(u.get("content") or "")
+        stage_map[stage]["tokens"] += u.get("token_count") or 0
+
+    # --- 总耗时（首条到末条 utterance 的时间差） ---
+    total_duration = 0.0
+    if len(utterances) >= 2:
+        fmt = "%Y-%m-%d %H:%M:%S"
+        try:
+            t_first = datetime.strptime(utterances[0]["created_at"][:19], fmt)
+            t_last = datetime.strptime(utterances[-1]["created_at"][:19], fmt)
+            total_duration = max((t_last - t_first).total_seconds(), 0)
+        except (ValueError, TypeError):
+            total_duration = 0.0
+
+    total_chars = sum(r["chars"] for r in role_map.values())
+    total_tokens = sum(r["tokens"] for r in role_map.values())
+
+    return JSONResponse({
+        "trial_id": trial_id,
+        "role_stats": list(role_map.values()),
+        "stage_stats": list(stage_map.values()),
+        "total_duration_seconds": total_duration,
+        "total_utterances": len(utterances),
+        "total_chars": total_chars,
+        "total_tokens": total_tokens,
+    })
 
 
 @agent_router.get("/{role}/experiences")
