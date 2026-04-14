@@ -55,11 +55,34 @@ class TrialDocxExporter:
         pBdr = OxmlElement('w:pBdr')
         bottom = OxmlElement('w:bottom')
         bottom.set(qn('w:val'), 'single')
-        bottom.set(qn('w:sz'), '6')
+        bottom.set(qn('w:sz'), '12')
         bottom.set(qn('w:space'), '1')
-        bottom.set(qn('w:color'), '666666')
+        bottom.set(qn('w:color'), '000000')
         pBdr.append(bottom)
         pPr.append(pBdr)
+
+    def _add_judgment_content_with_separator(self, role: str, content: str):
+        judgment_keywords = ["判决如下", "裁判如下", "裁定如下"]
+        found_separator = False
+        
+        for keyword in judgment_keywords:
+            if keyword in content:
+                parts = content.split(keyword, 1)
+                if parts[0].strip():
+                    p1 = self.doc.add_paragraph(f"【{role}】：{parts[0].strip()}")
+                    self._set_font(p1, "宋体", 11)
+                
+                sep_p = self.doc.add_paragraph()
+                self._add_horizontal_line(sep_p)
+                
+                p2 = self.doc.add_paragraph(f"【{role}】：{keyword}{parts[1]}")
+                self._set_font(p2, "宋体", 11)
+                found_separator = True
+                break
+        
+        if not found_separator:
+            speech_p = self.doc.add_paragraph(f"【{role}】：{content}")
+            self._set_font(speech_p, "宋体", 11)
 
     def export(
         self,
@@ -76,13 +99,13 @@ class TrialDocxExporter:
 
         meta = self._extract_meta(case_info)
 
-        title = self.doc.add_paragraph("民事案件庭审笔录")
+        title = self.doc.add_paragraph()
         title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        for run in title.runs:
-            run.font.name = "宋体"
-            run.font.size = Pt(20)
-            run.font.bold = True
-            run._element.rPr.rFonts.set(qn('w:eastAsia'), "宋体")
+        title_run = title.add_run("民事案件庭审笔录")
+        title_run.font.name = "宋体"
+        title_run.font.size = Pt(20)
+        title_run.font.bold = True
+        title_run._element.rPr.rFonts.set(qn('w:eastAsia'), "宋体")
 
         self.doc.add_paragraph()
 
@@ -118,8 +141,12 @@ class TrialDocxExporter:
 
             role = ROLE_LABELS.get(row.get("role", ""), "发言人")
             content = (row.get("content") or "").strip() or "（无内容）"
-            speech_p = self.doc.add_paragraph(f"【{role}】：{content}")
-            self._set_font(speech_p, "宋体", 11)
+            
+            if stage == "JUDGMENT":
+                self._add_judgment_content_with_separator(role, content)
+            else:
+                speech_p = self.doc.add_paragraph(f"【{role}】：{content}")
+                self._set_font(speech_p, "宋体", 11)
 
         self.doc.add_paragraph()
         self.doc.add_paragraph()
@@ -137,9 +164,11 @@ class TrialDocxExporter:
             "被告代理人签名：________________",
         ]
 
-        for item in footer_items:
+        for i, item in enumerate(footer_items):
             p = self.doc.add_paragraph(item)
             self._set_font(p, "宋体", 11)
+            if i >= 2:
+                p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
 
         self.doc.save(str(path))
         return str(path)
